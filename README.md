@@ -39,12 +39,15 @@
 ## How To Use
 
 **Prerequisites:**
-* [MEGAcmd](https://mega.nz/cmd) installed (Windows: `MegaClient.exe` in `%LOCALAPPDATA%\MEGAcmd`)
+* [MEGAcmd](https://mega.nz/cmd) installed — it is available for Windows, Linux, and macOS, not Windows-only:
+  * Windows: `MegaClient.exe` in `%LOCALAPPDATA%\MEGAcmd`
+  * Linux: the `megacmd` package — the scriptable commands `mega-login`, `mega-logout`, `mega-whoami`, `mega-put`, … in `/usr/bin` (e.g. add the MEGA repo for your distro and `sudo apt install megacmd`, or install the `.deb` from https://mega.nz/cmd)
+  * macOS: the MEGAcmd `.dmg` from https://mega.nz/cmd
 * Python 3.6+
+* Linux only, for copy-to-clipboard in `account_selector.py`: `xclip` or `xsel` installed (`pyperclip` needs one of them)
 
 > MEGAcmd keeps only one active session, so every account switch logs out the previous one first.
-> The scripts locate the client automatically; set the `MEGACMD` environment variable to point at a custom
-> `MegaClient.exe` path if it lives somewhere else.
+> The scripts locate the client automatically — a single client on Windows (`MegaClient.exe`), or `mega-exec` / the `mega-*` commands on Linux and macOS. Set the `MEGACMD` environment variable to point at a custom client path if it lives somewhere else (`MegaClient.exe` on Windows, `mega-exec` on Linux/macOS), or set `MEGACMD_MODE=single` / `MEGACMD_MODE=scriptable` to force one form instead of auto-detecting it.
 
 **Installation:**
 ```bash
@@ -57,6 +60,7 @@ pip install -r requirements.txt
 ```bash
 python mega_manager.py
 ```
+Windows: `py mega_manager.py` or `run.bat`. Linux / macOS: `python3 mega_manager.py` or `./run.sh`.
 The unified manager provides an interactive menu with all features accessible from one place!
 
 **Individual Scripts:**
@@ -97,7 +101,7 @@ python _matest.py            # live: MEGAcmd login, listing, upload, export, cle
 
 **signin_accounts.py**: Log into all accounts to keep them alive and prevent deletion.
 
-**setup_scheduler.py**: Set up a Windows scheduled task to automatically run `signin_accounts.py` weekly. Use `--remove` flag to uninstall the scheduled task.
+**setup_scheduler.py**: Set up a weekly run of `signin_accounts.py` (every Sunday at 3:00 AM) to automatically keep accounts alive — a Windows Task Scheduler task on Windows, a cron job on Linux/macOS. Use `--remove` flag to uninstall it.
 
 **prune_accounts.py**: Check all accounts via MEGAcmd and prompt to delete invalid or banned accounts to keep the CSV clean.
 
@@ -138,6 +142,9 @@ python _matest.py            # live: MEGAcmd login, listing, upload, export, cle
 - Why can I only run 8 threads?
   - Because of rate limits from Mail.tm.
   - We do not want to overload their service, which they generously offer for free.
+
+- Does this work on Linux / macOS, or only Windows?
+  - Yes, it works on all three. MEGAcmd has official Linux and macOS builds, and `megacmd.py` auto-detects the Windows single client (`MegaClient.exe`) or the Linux/macOS scriptable commands (`mega-login`, `mega-put`, … / `mega-exec`). The scheduler uses Task Scheduler on Windows and cron on Linux/macOS.
 
 - Something is broken? I'm having trouble using this script.
   - Please [open an issue on Codeberg](https://codeberg.org/hexxedspider/MEGA-Account-Generator-hexxed/issues). Be sure to include information and screenshots.

@@ -165,8 +165,6 @@ The original script was created by [f-o](https://github.com/f-o), forked by hexx
 If you find it useful, please consider supporting Fox by donating below.
 <br><br>
 <a href="https://www.buymeacoffee.com/foxdk" target="_blank"><img src="./img/bmc-button.png" alt="Buy Me A Coffee" width="160"></a>
-<br><br>
-Addtionally, if you want to donate to the current maintainer (and have CashApp), then you can <a href="https://www.cash.app/$ryningami" target="_blank" alt="$ryningami">here</a>.
 
 ## License
 

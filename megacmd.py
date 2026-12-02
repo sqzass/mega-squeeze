@@ -263,8 +263,28 @@ def current_account():
     return match.group(1) if match else None
 
 
-def ls(path="/"):
+def ls(path="/", long_format=False):
+    if long_format:
+        return run("ls", "-l", path)
     return run("ls", path)
+
+
+def df(human_readable=True):
+    if human_readable:
+        return run("df", "-h")
+    return run("df")
+
+
+def cat(remote_path):
+    return run("cat", remote_path)
+
+
+def get(remote_path, local_path):
+    return run("get", remote_path, local_path)
+
+
+def du(path="/"):
+    return run("du", path)
 
 
 def signup(email, password, name=None):

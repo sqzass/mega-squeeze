@@ -187,6 +187,195 @@ def manage_mega_links():
             break
 
 
+ACCOUNTS_HEADER = ["Email", "MEGA Password", "Mail.tm Password", "Mail.tm ID", "Purpose"]
+# Magic prefix on encrypted accounts exports, so import can tell an
+# encrypted file from a plain CSV without guessing.
+ENCRYPTED_ACCOUNTS_MAGIC = b"MSQENC1\n"
+
+
+def _encrypt_accounts_text(text, password):
+    """Encrypt accounts.csv text. Password is never stored; it is run
+    through PBKDF2 (see _get_cipher) to derive the Fernet key."""
+    if not ENCRYPTION_AVAILABLE:
+        raise RuntimeError("cryptography is not installed (pip install cryptography)")
+    salt = os.urandom(16)
+    cipher = _get_cipher(password, salt)
+    return ENCRYPTED_ACCOUNTS_MAGIC + salt + cipher.encrypt(text.encode('utf-8'))
+
+
+def _decrypt_accounts_bytes(data, password):
+    """Decrypt an encrypted accounts export, or None on wrong password."""
+    if not ENCRYPTION_AVAILABLE:
+        raise RuntimeError("cryptography is not installed (pip install cryptography)")
+    if not data.startswith(ENCRYPTED_ACCOUNTS_MAGIC):
+        raise ValueError("Not an encrypted accounts export")
+    rest = data[len(ENCRYPTED_ACCOUNTS_MAGIC):]
+    if len(rest) <= 16:
+        return None
+    salt, ciphertext = rest[:16], rest[16:]
+    cipher = _get_cipher(password, salt)
+    try:
+        return cipher.decrypt(ciphertext).decode('utf-8')
+    except Exception:
+        return None
+
+
+def export_accounts_to(path, password=None):
+    """Write accounts.csv to `path`. Plain text unless `password` is
+    given, in which case the file itself is encrypted (salt + Fernet)
+    and only that password can decrypt it."""
+    import io as _io  # local import: keeps the top of the file tidy
+    if not os.path.exists('accounts.csv'):
+        raise FileNotFoundError("accounts.csv not found")
+    with open('accounts.csv', 'r', encoding='utf-8') as f:
+        text = f.read()
+    if password:
+        data = _encrypt_accounts_text(text, password)
+        with open(path, 'wb') as f:
+            f.write(data)
+    else:
+        with open(path, 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+    return path
+
+
+def import_accounts_from(path, password=None):
+    """Merge an exported accounts file into accounts.csv.
+
+    Returns {"added": n, "skipped": n, "invalid": n}. Duplicates are
+    matched by email (case-insensitive) and skipped, never overwritten.
+    Encrypted exports need `password`; plain CSVs do not.
+    Raises FileNotFoundError / ValueError on a bad file or password.
+    """
+    import io as _io
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Import file not found: {path}")
+    with open(path, 'rb') as f:
+        data = f.read()
+    if data.startswith(ENCRYPTED_ACCOUNTS_MAGIC):
+        if not password:
+            raise ValueError("This export is encrypted -- a password is needed to import it")
+        text = _decrypt_accounts_bytes(data, password)
+        if text is None:
+            raise ValueError("Wrong password or corrupted encrypted export")
+    else:
+        try:
+            text = data.decode('utf-8')
+        except UnicodeDecodeError:
+            raise ValueError("File is not a plain-text CSV or a mega-squeeze encrypted export")
+    reader = csv.DictReader(_io.StringIO(text))
+    if reader.fieldnames != ACCOUNTS_HEADER:
+        raise ValueError(
+            f"Unexpected header {reader.fieldnames!r}; expected {ACCOUNTS_HEADER!r}")
+    existing = {a.get('Email', '').strip().lower()
+                for a in load_accounts()}
+    added, skipped, invalid = 0, 0, 0
+    new_rows = []
+    for row in reader:
+        email = (row.get('Email') or '').strip()
+        if not email or '@' not in email:
+            invalid += 1
+            continue
+        if email.lower() in existing:
+            skipped += 1
+            continue
+        existing.add(email.lower())
+        new_rows.append([row.get(col, '').strip() for col in ACCOUNTS_HEADER])
+        added += 1
+    if new_rows:
+        file_exists = os.path.exists('accounts.csv')
+        with open('accounts.csv', 'a', encoding='utf-8', newline='') as f:
+            writer = csv.writer(f)
+            if not file_exists:
+                writer.writerow(ACCOUNTS_HEADER)
+            writer.writerows(new_rows)
+    return {"added": added, "skipped": skipped, "invalid": invalid}
+
+
+def export_accounts():
+    import datetime as _dt
+    clear_screen()
+    console.print(Panel("[bold cyan]📤 Export Accounts[/bold cyan]", border_style="cyan"))
+    if not os.path.exists('accounts.csv'):
+        console.print("[red]No accounts.csv found![/red]")
+        input("\nPress Enter to return...")
+        return
+    default = f"accounts-export-{_dt.date.today().isoformat()}.csv"
+    path = Prompt.ask("\nExport to", default=default).strip() or default
+    encrypt = Prompt.ask("Encrypt the export with a password?",
+                         choices=["y", "n"], default="n") == "y"
+    password = None
+    if encrypt:
+        if not ENCRYPTION_AVAILABLE:
+            console.print("\n[red]❌ Encryption module not available![/red]")
+            console.print("[yellow]Install with: pip install cryptography[/yellow]")
+            input("\nPress Enter to return...")
+            return
+        password = Prompt.ask("Export password", password=True)
+        confirm = Prompt.ask("Confirm export password", password=True)
+        if not password or password != confirm:
+            console.print("[red]Passwords do not match / empty. Export cancelled.[/red]")
+            input("\nPress Enter to return...")
+            return
+        if not path.endswith((".encrypted", ".enc")):
+            path = path + ".encrypted"
+    try:
+        export_accounts_to(path, password=password)
+    except Exception as e:
+        console.print(f"[red]Export failed: {e}[/red]")
+    else:
+        kind = "encrypted (only this password can open it)" if password else "plain text"
+        console.print(f"[green]✅ Exported {len(load_accounts())} account(s) to '{path}' ({kind})[/green]")
+    input("\nPress Enter to return...")
+
+
+def import_accounts():
+    clear_screen()
+    console.print(Panel("[bold cyan]📥 Import Accounts[/bold cyan]", border_style="cyan"))
+    path = Prompt.ask("\nImport from (accounts.csv or an encrypted export)").strip()
+    if not path:
+        return
+    password = None
+    try:
+        with open(path, 'rb') as f:
+            is_encrypted = f.read(len(ENCRYPTED_ACCOUNTS_MAGIC)) == ENCRYPTED_ACCOUNTS_MAGIC
+    except FileNotFoundError:
+        console.print(f"[red]File not found: {path}[/red]")
+        input("\nPress Enter to return...")
+        return
+    if is_encrypted:
+        password = Prompt.ask("This export is encrypted -- enter its password", password=True)
+    try:
+        result = import_accounts_from(path, password=password)
+    except Exception as e:
+        console.print(f"[red]Import failed: {e}[/red]")
+    else:
+        console.print(
+            f"[green]✅ Imported {result['added']} new account(s), "
+            f"skipped {result['skipped']} duplicate(s), "
+            f"ignored {result['invalid']} invalid row(s).[/green]")
+    input("\nPress Enter to return...")
+
+
+def manage_accounts_io():
+    while True:
+        clear_screen()
+        console.print(Panel("[bold cyan]🔄 Import / Export Accounts[/bold cyan]", border_style="cyan"))
+        console.print(f"[dim]Current file: accounts.csv ({len(load_accounts())} account(s))[/dim]\n")
+        console.print("[bold yellow]Options:[/bold yellow]")
+        console.print("  [cyan]1.[/cyan] Export accounts (plain text, or password-encrypted)")
+        console.print("  [cyan]2.[/cyan] Import accounts (plain CSV, or an encrypted export)")
+        console.print("  [cyan]0.[/cyan] Return to main menu")
+        console.print()
+        choice = Prompt.ask("[bold yellow]Choose an option[/bold yellow]", default="0")
+        if choice == '1':
+            export_accounts()
+        elif choice == '2':
+            import_accounts()
+        elif choice == '0':
+            break
+
+
 def clear_screen():
     os.system('cls' if os.name == 'nt' else 'clear')
 
@@ -288,6 +477,9 @@ def display_menu():
     menu.add_row("7.", "Upload Folder", "Upload local folder to account")
     menu.add_row("8.", "MEGA Links Manager", "Store MEGA links securely/plaintext")
     menu.add_row("9.", "Prune Invalid Accounts", "Remove banned accounts")
+    menu.add_row("10.", "Browse Files", "List / view / download files in an account")
+    menu.add_row("11.", "Storage Analyzer", "Used / total / free per account")
+    menu.add_row("12.", "Import / Export Accounts", "Merge or back up accounts.csv")
     menu.add_row("0.", "Exit", "Close manager")
     
     console.print(Panel(menu, title="[bold]Main Menu[/bold]", border_style="yellow", box=box.ROUNDED))
@@ -373,7 +565,13 @@ def main():
                 if use_same_password == "y":
                     password = Prompt.ask("Enter password")
                     args.extend(["-p", password])
-                
+
+                use_preset = Prompt.ask("Use preset emails from a file? (manual verification)",
+                                        choices=["y", "n"], default="n")
+                if use_preset == "y":
+                    preset_file = Prompt.ask("Preset emails file", default="preset_emails.txt")
+                    args.extend(["--preset", preset_file])
+
                 run_script("generate_accounts.py", args)
                 
             elif choice == "2":
@@ -406,7 +604,16 @@ def main():
                 
             elif choice == "9":
                 run_script("prune_accounts.py")
-                
+
+            elif choice == "10":
+                run_script("browse_files.py")
+
+            elif choice == "11":
+                run_script("storage_analyzer.py")
+
+            elif choice == "12":
+                manage_accounts_io()
+
             elif choice == "0":
                 console.print("\n[bold green]Thanks for using MEGA Account Manager![/bold green]")
                 console.print("[dim purple]mega-squeeze[/dim purple]\n")

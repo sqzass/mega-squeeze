@@ -71,17 +71,21 @@ python manage_tags.py
 python account_selector.py
 python upload_folder.py
 python prune_accounts.py
+python browse_files.py
+python storage_analyzer.py
 ```
 
 <details><summary>Click here for Advanced Usage</summary>
 
 ```bash
-python generate_accounts.py [-h] [-n NUMBER_OF_ACCOUNTS] [-t NUMBER_OF_THREADS] [-p PASSWORD]
+python generate_accounts.py [-h] [-n NUMBER_OF_ACCOUNTS] [-t NUMBER_OF_THREADS] [-p PASSWORD] [-e PRESET_FILE]
 python signin_accounts.py
 python setup_scheduler.py [--remove]
 python manage_tags.py
 python account_selector.py
 python prune_accounts.py
+python browse_files.py
+python storage_analyzer.py
 ```
 
 **Testing:**
@@ -97,7 +101,14 @@ python _matest.py            # live: MEGAcmd login, listing, upload, export, cle
 - `-n` Number of new accounts to generate. Default: 3 accounts.
 - `-t` Number of threads for concurrent account creation. Maximum: 8.
 - `-p` Password to use for all accounts. Default: random password per account.
+- `-e` / `--preset` File with preset emails, one per line. Each line is used as a MEGA account email instead of generating a random disposable address. Copy `preset_emails.txt.example` to `preset_emails.txt` and fill it in (that file is git-ignored). Verification is manual in preset mode: the MEGA verification mail goes to the address you supplied (e.g. atomicmail.io, qrypty.com, Proton Mail), so open that inbox yourself and paste the verification link when prompted. Leave it blank to skip verification for that account -- it is saved to `accounts.csv` marked `unverified` and can be verified later. Preset mode runs sequentially, even with `-t`, so the prompts stay in order.
 - `-h` Show help.
+
+**browse_files.py**: Browse an account's files without opening the web client. Pick an account, navigate folders with `mega-ls`, view supported text files with `mega-cat` (.txt, .md, .log, .csv, .json, .py, … -- other files are downloaded instead, with `d <number>` / `mega-get`), `..` to go up, `q` to quit.
+
+**storage_analyzer.py**: Log into every account in `accounts.csv` and run `mega-df -h`. Shows used / total / free / % used per account, plus a grand total across all accounts. Accounts that fail to log in are listed as errors and skipped.
+
+**Import / Export Accounts** (main menu, option 12): Export `accounts.csv` to a file of your choice, or import another accounts file and merge it in -- duplicates (by email) are skipped, never overwritten. Export is plain text by default, or password-encrypted if you choose: the exported file itself is encrypted (PBKDF2 + Fernet, same as the links manager) and only that password can open it on import. Plain CSV exports need no password.
 
 **signin_accounts.py**: Log into all accounts to keep them alive and prevent deletion.
 
@@ -145,6 +156,9 @@ python _matest.py            # live: MEGAcmd login, listing, upload, export, cle
 
 - Does this work on Linux / macOS, or only Windows?
   - Yes, it works on all three. MEGAcmd has official Linux and macOS builds, and `megacmd.py` auto-detects the Windows single client (`MegaClient.exe`) or the Linux/macOS scriptable commands (`mega-login`, `mega-put`, … / `mega-exec`). The scheduler uses Task Scheduler on Windows and cron on Linux/macOS.
+
+- Can I use my own emails instead of random disposable ones?
+  - Yes. Put them one per line in `preset_emails.txt` (see `preset_emails.txt.example`) and run `python generate_accounts.py -e preset_emails.txt`, or pick "Use preset emails" in the manager. Verification is manual then: open the inbox for that address yourself and paste the MEGA verification link when prompted.
 
 - Something is broken? I'm having trouble using this script.
   - Please [open an issue on GitHub](https://github.com/sqzass/mega-squeeze/issues). Be sure to include information and screenshots.

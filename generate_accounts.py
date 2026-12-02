@@ -46,12 +46,66 @@ parser.add_argument(
     default=None,
     help="Password to use for all accounts",
 )
+parser.add_argument(
+    "-e",
+    "--preset",
+    "--preset-emails",
+    dest="preset",
+    type=str,
+    default=None,
+    metavar="FILE",
+    help="File with preset emails, one per line (blank lines and "
+         "# comments ignored). Each line is used as the MEGA account "
+         "email instead of generating a random disposable address. "
+         "Verification is then manual: the verification mail goes to "
+         "that address (e.g. atomicmail.io, qrypty.com, Proton Mail), "
+         "so you paste the verification link yourself when prompted. "
+         "Preset mode runs sequentially, even with -t.",
+)
 args = parser.parse_args()
 
 
 def get_random_string(length):
     letters = string.ascii_lowercase + string.ascii_uppercase + string.digits
     return "".join(random.choice(letters) for _ in range(length))
+
+
+def load_preset_emails(path):
+    """Load preset emails from a file, one per line.
+
+    Blank lines and lines starting with '#' are ignored. Addresses
+    are lowercased, deduplicated (keeping order), and validated to
+    look like an email address. Returns the list, or exits with a
+    clear message if the file is missing / empty / all invalid.
+    """
+    if not os.path.exists(path):
+        print(f"Preset file not found: {path}")
+        print("Create it with one email per line, e.g.:")
+        print("  you@atomicmail.io")
+        print("  you@proton.me")
+        exit(1)
+    emails = []
+    seen = set()
+    with open(path, 'r', encoding='utf-8') as f:
+        for raw in f:
+            line = raw.strip()
+            if not line or line.startswith('#'):
+                continue
+            # Allow "email" or "email:password" -- only the email is
+            # used for the MEGA account; anything after ':' is ignored.
+            email = line.split(':', 1)[0].strip().lower()
+            if '@' not in email or '.' not in email.split('@', 1)[1]:
+                print(f"Skipping invalid preset email: {line!r}")
+                continue
+            if email in seen:
+                print(f"Skipping duplicate preset email: {email}")
+                continue
+            seen.add(email)
+            emails.append(email)
+    if not emails:
+        print(f"No valid preset emails found in {path}")
+        exit(1)
+    return emails
 
 
 class MailGwProvider:
@@ -151,11 +205,22 @@ class OneSecMailProvider:
             return []
 
 class MegaAccount:
-    def __init__(self, name, password):
+    def __init__(self, name, password, preset_email=None):
         self.name = name
         self.password = password
+        self.preset_email = preset_email
 
     def generate_mail(self):
+        if self.preset_email:
+            # Preset mode: use the address the user supplied. There
+            # is no disposable-mail account to fetch from, so the
+            # verification mail has to be fetched manually.
+            self.email = self.preset_email
+            self.email_id = ""
+            self.email_password = ""
+            self.provider = None
+            return
+
         providers = [OneSecMailProvider, MailTmProvider, MailGwProvider]
         random.shuffle(providers)
         
@@ -209,6 +274,9 @@ class MegaAccount:
         return self.email
 
     def verify(self):
+        if self.preset_email:
+            self.verify_manual()
+            return
         link = None
         for i in range(10):
             link = self.find_verification_link()
@@ -226,6 +294,36 @@ class MegaAccount:
                 f"No verification email arrived for {self.email}."
             )
 
+        self._confirm(link)
+
+    def verify_manual(self):
+        """Preset-email verification: the user fetches the mail.
+
+        The verification mail was sent to the preset address (e.g.
+        atomicmail.io / qrypty.com / Proton Mail). The script cannot
+        read that inbox, so print what to do and ask for the link.
+        Leaving it blank skips verification -- the account is still
+        written to accounts.csv, marked unverified in the Purpose
+        column, so it can be verified later.
+        """
+        print(f"\n> [{self.email}]: Registered. Verification mail sent.")
+        print(f"  Open {self.email} in your mail app, open the MEGA")
+        print("  verification mail, and paste the verification link here.")
+        print("  Leave it blank to skip verification for now.")
+        link = input(f"  Verification link for {self.email}: ").strip()
+        if not link:
+            print(f"> [{self.email}]: Skipped verification (unverified).")
+            with _csv_lock:
+                with open("accounts.csv", "a", newline='') as csvfile:
+                    csvwriter = csv.writer(csvfile)
+                    csvwriter.writerow(
+                        [self.email, self.password, "", "", "unverified"])
+            return
+        if not LINK_RE.search(link):
+            raise RuntimeError(f"That does not look like a MEGA link: {link}")
+        self._confirm(link)
+
+    def _confirm(self, link):
         verification = megacmd.confirm(link, self.email, self.password)
         if verification.returncode != 0:
             raise RuntimeError(
@@ -241,15 +339,16 @@ class MegaAccount:
                 csvwriter.writerow([self.email, self.password, self.email_password, self.email_id, "-"])
 
 
-def new_account():
+def new_account(preset_email=None):
     if args.password is None:
         password = get_random_string(random.randint(8, 14))
     else:
         password = args.password
-    acc = MegaAccount(fake.name(), password)
+    acc = MegaAccount(fake.name(), password, preset_email=preset_email)
     try:
         email = acc.register()
-        print(f"\r> [{email}]: Registered. Waiting for verification email...", end="\033[K", flush=True)
+        if not preset_email:
+            print(f"\r> [{email}]: Registered. Waiting for verification email...", end="\033[K", flush=True)
         acc.verify()
     except Exception as e:
         print(f"\r> [{acc.email if hasattr(acc, 'email') else '?'}]: FAILED - {e}", end="\033[K\n", flush=True)
@@ -266,7 +365,22 @@ if __name__ == "__main__":
             print("CSV file is not in the correct format. Please use the convert_csv.py script to convert it.")
             exit()
 
-    if args.threads:
+    if args.preset:
+        preset_emails = load_preset_emails(args.preset)
+        if args.number > len(preset_emails):
+            print(f"Asked for {args.number} account(s) but {args.preset} "
+                  f"only has {len(preset_emails)} preset email(s).")
+            print("Add more emails to the file, or lower -n.")
+            exit(1)
+        if args.threads:
+            print("Preset/manual verification needs prompts in order, "
+                  "so threading is ignored and accounts are made one "
+                  "at a time.")
+        print(f"Generating {args.number} account(s) from preset emails "
+              f"in {args.preset} (manual verification).")
+        for preset_email in preset_emails[:args.number]:
+            new_account(preset_email=preset_email)
+    elif args.threads:
         print(f"Generating {args.number} accounts using {args.threads} threads.")
         queue = list(range(args.number))
         queue_lock = threading.Lock()

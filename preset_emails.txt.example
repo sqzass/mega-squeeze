@@ -1,0 +1,11 @@
+# Preset emails for generate_accounts.py --preset / -e
+# One email per line. Blank lines and lines starting with '#' are ignored.
+# These are used as the MEGA account emails instead of generating random
+# disposable addresses. Verification is manual: the MEGA verification
+# mail goes to the address you put here (e.g. atomicmail.io, qrypty.com,
+# Proton Mail), so you open that inbox yourself and paste the link when
+# prompted. Copy this file to preset_emails.txt and fill it in -- the
+# real preset_emails.txt is git-ignored, so it will not be committed.
+# you@atomicmail.io
+# you@qrypty.com
+# you@proton.me

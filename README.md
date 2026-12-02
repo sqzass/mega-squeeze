@@ -51,8 +51,8 @@
 
 **Installation:**
 ```bash
-git clone https://codeberg.org/hexxedspider/MEGA-Account-Generator-hexxed.git
-cd MEGA-Account-Generator-hexxed
+git clone https://github.com/sqzass/mega-squeeze.git
+cd mega-squeeze
 pip install -r requirements.txt
 ```
 
@@ -147,7 +147,7 @@ python _matest.py            # live: MEGAcmd login, listing, upload, export, cle
   - Yes, it works on all three. MEGAcmd has official Linux and macOS builds, and `megacmd.py` auto-detects the Windows single client (`MegaClient.exe`) or the Linux/macOS scriptable commands (`mega-login`, `mega-put`, … / `mega-exec`). The scheduler uses Task Scheduler on Windows and cron on Linux/macOS.
 
 - Something is broken? I'm having trouble using this script.
-  - Please [open an issue on Codeberg](https://codeberg.org/hexxedspider/MEGA-Account-Generator-hexxed/issues). Be sure to include information and screenshots.
+  - Please [open an issue on GitHub](https://github.com/sqzass/mega-squeeze/issues). Be sure to include information and screenshots.
 
 <br>
 
@@ -155,18 +155,18 @@ python _matest.py            # live: MEGAcmd login, listing, upload, export, cle
 
 This software was based heavily on [IceWreck/MegaScripts](https://github.org/IceWreck/MegaScripts).<br>
 His original Python script utilized [GuerillaMail](https://www.guerrillamail.com/GuerrillaMailAPI.html) to generate temporary email addresses.<br>
-I've modified the script to use [Mail.tm](https://api.mail.tm/) instead, with a lot of help from [qtchaos/py_mega_account_generator](https://github.org/qtchaos/py_mega_account_generator).<br>
+The script was modified to use [Mail.tm](https://api.mail.tm/) instead, with a lot of help from [qtchaos/py_mega_account_generator](https://github.org/qtchaos/py_mega_account_generator).<br>
 I highly recommend checking out both of their projects.<br><br>
-This script was forked from f-o, so majority of the code is from them.
+This project was originally created by [f-o](https://github.com/f-o), forked by [hexxedspider](https://codeberg.org/hexxedspider) on Codeberg as MEGA-Account-Generator-hexxed, and forked again here as mega-squeeze, with cross-platform (Windows / Linux / macOS) support added. The majority of the code is still from f-o.
 
 
 ## Support
-The original script was created by [f-o](https://github.com/f-o), and I only forked and added to it.<br>
+The original script was created by [f-o](https://github.com/f-o), forked by hexxedspider on Codeberg, and forked again here as mega-squeeze.<br>
 If you find it useful, please consider supporting Fox by donating below.
 <br><br>
 <a href="https://www.buymeacoffee.com/foxdk" target="_blank"><img src="./img/bmc-button.png" alt="Buy Me A Coffee" width="160"></a>
 <br><br>
-Addtionally, if you want to donate to me (and have CashApp), then you can <a href="https://www.cash.app/$ryningami" target="_blank" alt="$ryningami">here</a>.
+Addtionally, if you want to donate to the current maintainer (and have CashApp), then you can <a href="https://www.cash.app/$ryningami" target="_blank" alt="$ryningami">here</a>.
 
 ## License
 
@@ -193,5 +193,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+> [@sqzass](https://github.com/sqzass) &nbsp;·&nbsp;
 > [@hexxedspider](https://codeberg.org/hexxedspider) &nbsp;·&nbsp;
 > [@f-o](https://github.com/f-o)

@@ -227,7 +227,7 @@ def get_dashboard_stats(accounts):
 def display_header():
     title = Text()
     title.append("mega-", style="bold white")
-    title.append("spider", style="bold purple")
+    title.append("squeeze", style="bold purple")
     
     subtitle = Text("dashboard", style="italic dim")
     
@@ -409,7 +409,7 @@ def main():
                 
             elif choice == "0":
                 console.print("\n[bold green]Thanks for using MEGA Account Manager![/bold green]")
-                console.print("[dim purple]Provided by spider.[/dim purple]\n")
+                console.print("[dim purple]mega-squeeze[/dim purple]\n")
                 break
                 
             else:

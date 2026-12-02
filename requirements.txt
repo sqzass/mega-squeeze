@@ -1,0 +1,5 @@
+cryptography
+rich
+pyperclip
+requests
+faker

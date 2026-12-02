@@ -1,0 +1,20 @@
+# Python
+*.csv
+__pycache__/
+*.pyc
+
+# Mega Squeeze
+mega_links.encrypted
+notes
+old
+
+# Tests
+_matest.py
+_mctest.py
+
+# General
+*.log
+*.swp
+*.swo
+*~
+.DS_Store

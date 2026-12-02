@@ -1,0 +1,16 @@
+# Auto-detect text files and ensure LF line endings on checkout for shell scripts
+* text=auto
+
+# Force LF for all shell scripts (critical for Linux CI runners)
+*.sh text eol=lf
+gradlew text eol=lf
+
+# Binary files - no line ending conversion
+*.jar binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.keystore binary

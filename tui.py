@@ -103,7 +103,7 @@ class ConfirmModal(ModalScreen):
     def compose(self) -> ComposeResult:
         with Vertical(id="confirm-dialog"):
             yield Label(self.title, id="confirm-title")
-            yield Label(self.question)
+            yield Static(self.question, id="confirm-question")
             with Horizontal(id="confirm-buttons"):
                 yield Button("Yes", id="confirm-yes", variant="primary")
                 yield Button("No", id="confirm-no", variant="default")
@@ -124,7 +124,7 @@ class TypeConfirmModal(ModalScreen):
     def compose(self) -> ComposeResult:
         with Vertical(id="confirm-dialog"):
             yield Label("Type to confirm", id="confirm-title")
-            yield Label(self.question)
+            yield Static(self.question, id="confirm-question")
             yield Label(f"Type {self.word} to go ahead.")
             yield Input(placeholder=self.word, id="type-confirm-input")
             with Horizontal(id="confirm-buttons"):
@@ -1430,8 +1430,9 @@ class MegaSqueezeApp(App):
     #run-title { padding: 1 1 0 1; }
     #form, #upload-form { padding: 1 2; }
     #gen-note, #scheduler-note { color: $text-muted; padding: 1 0; }
-    #confirm-dialog { width: 60; height: auto; border: solid $warning;
+    #confirm-dialog { width: 80%; max-width: 70; height: auto; border: solid $warning;
                      background: $surface; padding: 1 2; align: center middle; }
+    #confirm-question { width: 100%; }
     #settings-layout { height: 1fr; }
     #settings-cats { width: 30; border-right: solid $primary; }
     #settings-options { width: 1fr; padding: 1 2; }

@@ -3,3 +3,4 @@ rich
 pyperclip
 requests
 faker
+textual

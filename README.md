@@ -58,13 +58,20 @@ pip install -r requirements.txt
 
 **Quick Start (Recommended):**
 ```bash
-python mega_manager.py
+python mega_manager.py   # Textual TUI (tui.py) -- dashboard + menu sidebar
+python mega_manager.py --classic   # old Rich print-and-reprompt menu
+python tui.py            # run the TUI directly
 ```
+
+**Textual TUI:** `mega_manager.py` now opens the Textual TUI by default (`pip install textual` is in `requirements.txt`). Menu sidebar on the left, dashboard with live stats and an accounts table on the right — click an item or press its number (`1`–`9`, `0` quits, `r` refreshes, `Esc` goes back). Tags, copy-to-clipboard, file browsing, storage analysis, links and import/export are native screens. Generate / sign-in / prune / scheduler run the existing scripts in a Run screen that streams their output live and lets you type answers to their prompts in the input box at the bottom — that is how manual verification works in the TUI: paste the verification link there when prompted. If Textual is not installed, the manager falls back to the classic menu automatically.
+
 Windows: `py mega_manager.py` or `run.bat`. Linux / macOS: `python3 mega_manager.py` or `./run.sh`.
 The unified manager provides an interactive menu with all features accessible from one place!
 
 **Individual Scripts:**
 ```bash
+python mega_manager.py   # Textual TUI (or --classic for the old menu)
+python tui.py            # Textual TUI directly
 python generate_accounts.py
 python signin_accounts.py
 python manage_tags.py

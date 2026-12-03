@@ -634,6 +634,25 @@ def main():
             input()
 
 
+def launch_tui():
+    """Run the Textual TUI if it is available, else fall back.
+
+    Returns True if the TUI ran, False if the classic menu should run
+    instead (Textual missing, or --classic was given).
+    """
+    if "--classic" in sys.argv:
+        return False
+    try:
+        import tui
+    except ImportError as e:
+        console.print(f"[yellow]Textual TUI not available ({e}). "
+                      "Falling back to the classic menu.[/yellow]")
+        console.print("[dim]Install it with: pip install textual[/dim]\n")
+        return False
+    tui.main()
+    return True
+
+
 if __name__ == "__main__":
     if not os.path.exists("accounts.csv"):
         console.print("[yellow]No accounts.csv found. Creating new file...[/yellow]")
@@ -641,5 +660,7 @@ if __name__ == "__main__":
             csvwriter = csv.writer(csvfile)
             csvwriter.writerow(["Email", "MEGA Password", "Mail.tm Password", "Mail.tm ID", "Purpose"])
         console.print("[green]Created accounts.csv[/green]\n")
-    
-    main()
+
+    # Default is the Textual TUI (tui.py); --classic keeps the old menu.
+    if not launch_tui():
+        main()

@@ -629,7 +629,7 @@ def launch_tui():
                       "Falling back to the classic menu.[/yellow]")
         console.print("[dim]Install it with: pip install textual[/dim]\n")
         return False
-    tui.main()
+    tui.main(settings_mode="--settings" in sys.argv)
     return True
 
 

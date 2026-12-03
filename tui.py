@@ -14,6 +14,7 @@ except ImportError:
     CLIPBOARD_AVAILABLE = False
 
 import mega_manager as mm
+import settings as app_settings
 from browse_files import (
     TEXT_EXTENSIONS,
     MAX_CAT_BYTES,
@@ -87,6 +88,7 @@ MENU_ITEMS = [
     ("9", "Browse Files", "List / view / download files in an account"),
     ("10", "Storage Analyzer", "Used / total / free per account"),
     ("11", "Import / Export Accounts", "Merge or back up accounts.csv"),
+    ("12", "Settings", "Confirmations, generation presets, files"),
     ("0", "Quit", "Close manager"),
 ]
 
@@ -109,6 +111,68 @@ class ConfirmModal(ModalScreen):
     def on_button_pressed(self, event):
         self.dismiss(event.button.id == "confirm-yes")
         event.stop()
+
+
+class TypeConfirmModal(ModalScreen):
+
+    def __init__(self, question, word="CONFIRM"):
+        super().__init__()
+        self.question = question
+        self.word = word
+        self._done = False
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="confirm-dialog"):
+            yield Label("Type to confirm", id="confirm-title")
+            yield Label(self.question)
+            yield Label(f"Type {self.word} to go ahead.")
+            yield Input(placeholder=self.word, id="type-confirm-input")
+            with Horizontal(id="confirm-buttons"):
+                yield Button("Confirm", id="type-confirm-ok", variant="error")
+                yield Button("Cancel", id="type-confirm-cancel", variant="default")
+
+    def _submit(self):
+        if self._done:
+            return
+        typed = self.query_one("#type-confirm-input", Input).value.strip()
+        if typed == self.word:
+            self._done = True
+            self.dismiss(True)
+        else:
+            self.app.notify(f"Type {self.word} exactly to confirm", severity="warning")
+
+    def on_input_submitted(self, event):
+        if event.input.id == "type-confirm-input":
+            self._submit()
+            event.stop()
+
+    def on_button_pressed(self, event):
+        if self._done:
+            return
+        if event.button.id == "type-confirm-ok":
+            self._submit()
+        else:
+            self._done = True
+            self.dismiss(False)
+        event.stop()
+
+
+def confirm_action(app, question, callback, kind="delete"):
+    mode = app_settings.confirm_mode(app_settings.load_settings(), kind)
+    if mode == "off":
+        callback(True)
+        return
+    if mode == "1-step":
+        app.push_screen(ConfirmModal(question), callback)
+        return
+
+    def _after_first(confirmed):
+        if not confirmed:
+            callback(False)
+            return
+        app.push_screen(TypeConfirmModal(question), callback)
+
+    app.push_screen(ConfirmModal(question), _after_first)
 
 
 class BackScreen(Screen):
@@ -229,6 +293,17 @@ class RunScreen(BackScreen):
 
 
 class GenerateScreen(BackScreen):
+
+    def on_mount(self):
+        settings = app_settings.load_settings()
+        self.query_one("#gen-number", Input).value = str(settings.get("gen_number", 3))
+        self.query_one("#gen-threads-check", Checkbox).value = bool(
+            settings.get("gen_threads_enabled", False))
+        self.query_one("#gen-threads", Input).value = str(settings.get("gen_threads", 2))
+        self.query_one("#gen-preset-check", Checkbox).value = bool(
+            settings.get("gen_preset_enabled", False))
+        self.query_one("#gen-preset", Input).value = settings.get(
+            "gen_preset_file", "preset_emails.txt")
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -357,9 +432,8 @@ class TagsScreen(BackScreen):
                 self.accounts[idx]["Purpose"] = "-"
                 self._save()
         elif button == "tags-clear-all":
-            self.app.push_screen(
-                ConfirmModal("Clear the purpose tag from every account?"),
-                self._clear_all_result)
+            confirm_action(self.app, "Clear the purpose tag from every account?",
+                           self._clear_all_result, kind="destructive")
         else:
             super().on_button_pressed(event)
         event.stop()
@@ -672,6 +746,7 @@ class BrowseScreen(BackScreen):
             yield Button("Refresh", id="browse-refresh", variant="default")
             yield Input(placeholder="Download to (local path)", id="browse-dest")
             yield Button("Download selected", id="browse-download", variant="primary")
+            yield Button("Delete selected", id="browse-delete", variant="error")
         yield Label("", id="browse-status")
         yield Footer()
 
@@ -749,9 +824,38 @@ class BrowseScreen(BackScreen):
             self._open_selected()
         elif button == "browse-download":
             self._download_selected()
+        elif button == "browse-delete":
+            self._delete_selected()
         else:
             super().on_button_pressed(event)
         event.stop()
+
+    def _delete_selected(self):
+        entry = self._selected_entry()
+        if entry is None:
+            self.app.notify("Select a row first", severity="warning")
+            return
+        kind = "folder" if entry["is_dir"] else "file"
+        target = self._join_remote(self.remote_path, entry["name"])
+        question = f"Delete {kind} '{entry['name']}'? This can't be undone."
+        if entry["is_dir"]:
+            question += " Everything inside it will be deleted too."
+        confirm_action(self.app, question,
+                       lambda ok: self._do_delete(target, entry["name"]) if ok else None,
+                       kind="delete")
+
+    def _do_delete(self, target, name):
+        self.run_worker(lambda: self._remove(target, name), thread=True)
+
+    def _remove(self, target, name):
+        result = megacmd.remove(target)
+        if result.returncode != 0:
+            self.app.call_from_thread(
+                self._status, f"Delete failed: {megacmd.error_of(result)}")
+            return
+        self.app.call_from_thread(self._status, f"Deleted '{name}'")
+        self.app.call_from_thread(self.app.notify, f"Deleted '{name}'")
+        self._list()
 
     @staticmethod
     def _join_remote(base, name):
@@ -783,7 +887,8 @@ class BrowseScreen(BackScreen):
         if ext not in TEXT_EXTENSIONS:
             self.app.notify("Not a text file -- download it instead", severity="warning")
             return
-        if entry["size"] is not None and entry["size"] > MAX_CAT_BYTES:
+        max_bytes = app_settings.load_settings().get("max_cat_kb", 200) * 1024
+        if entry["size"] is not None and entry["size"] > max_bytes:
             self.app.notify("File is too large to view here -- download it instead",
                             severity="warning")
             return
@@ -806,7 +911,8 @@ class BrowseScreen(BackScreen):
             return
         dest = self.query_one("#browse-dest", Input).value.strip()
         if not dest:
-            dest = os.path.join("downloads", entry["name"])
+            download_dir = app_settings.load_settings().get("download_dir", "downloads")
+            dest = os.path.join(download_dir, entry["name"])
         target = self._join_remote(self.remote_path, entry["name"])
         self.run_worker(lambda: self._download(target, dest), thread=True)
 
@@ -994,9 +1100,11 @@ class UploadScreen(BackScreen):
         existing = megacmd.ls(target)
         if existing.returncode == 0:
             self.app.call_from_thread(
-                self.app.push_screen,
-                ConfirmModal(f"'{target}' already exists. Replace it?"),
-                self._replace_result)
+                confirm_action,
+                self.app,
+                f"'{target}' already exists. Replace it?",
+                self._replace_result,
+                "destructive")
         else:
             self.run_worker(lambda: self._put(replace=False), thread=True)
 
@@ -1040,6 +1148,156 @@ class UploadScreen(BackScreen):
         else:
             self.app.notify("Failed to save link -- wrong master password?",
                             severity="error")
+
+
+SETTINGS_CATEGORIES = [
+    ("Confirmations", "Delete and destructive-action confirmations"),
+    ("Generation", "Defaults for generating accounts"),
+    ("Files", "Downloads and file viewing"),
+]
+
+CONFIRM_OPTIONS = [
+    ("2-step -- confirm, then type CONFIRM", "2-step"),
+    ("1-step -- one confirmation", "1-step"),
+    ("Off -- no warning at all", "off"),
+]
+
+
+class SettingsScreen(BackScreen):
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield Label("Settings", id="screen-title")
+        with Horizontal(id="settings-layout"):
+            with Vertical(id="settings-cats"):
+                yield ListView(*[ListItem(Label(name)) for name, _desc in SETTINGS_CATEGORIES],
+                               id="settings-list")
+            with Vertical(id="settings-options"):
+                with Vertical(id="settings-confirmations"):
+                    yield Label("Delete confirmation")
+                    yield Select(CONFIRM_OPTIONS, id="set-confirm-delete")
+                    yield Label("Other destructive actions (clear all tags, replace on upload)")
+                    yield Select(CONFIRM_OPTIONS, id="set-confirm-destructive")
+                    yield Static("2-step is the default for deletes: press Delete, confirm, "
+                                 "then type CONFIRM. Off deletes with no warning at all.",
+                                 id="settings-note")
+                with Vertical(id="settings-generation"):
+                    yield Label("Default number of accounts")
+                    yield Input("", id="set-gen-number", type="integer")
+                    yield Checkbox("Multi-threading by default",
+                                   id="set-gen-threads-check")
+                    yield Label("Default threads (max 8)")
+                    yield Input("", id="set-gen-threads", type="integer")
+                    yield Checkbox("Use preset emails by default",
+                                   id="set-gen-preset-check")
+                    yield Label("Preset emails file")
+                    yield Input("", id="set-gen-preset")
+                    yield Static("These prefill the Generate screen. The same-password "
+                                 "field is never saved.", id="settings-note")
+                with Vertical(id="settings-files"):
+                    yield Label("Default download folder")
+                    yield Input("", id="set-download-dir")
+                    yield Label("Largest file to view in the browser (KB)")
+                    yield Input("", id="set-max-cat-kb", type="integer")
+                    yield Static("Downloads go to <folder>/<file name> when you leave the "
+                                 "destination blank.", id="settings-note")
+        yield Label("", id="settings-status")
+        with Horizontal():
+            yield self.back_button()
+        yield Footer()
+
+    def on_mount(self):
+        self.settings = app_settings.load_settings()
+        settings = self.settings
+        self.query_one("#set-confirm-delete", Select).value = settings.get(
+            "confirm_delete", "2-step")
+        self.query_one("#set-confirm-destructive", Select).value = settings.get(
+            "confirm_destructive", "1-step")
+        self.query_one("#set-gen-number", Input).value = str(settings.get("gen_number", 3))
+        self.query_one("#set-gen-threads-check", Checkbox).value = bool(
+            settings.get("gen_threads_enabled", False))
+        self.query_one("#set-gen-threads", Input).value = str(settings.get("gen_threads", 2))
+        self.query_one("#set-gen-preset-check", Checkbox).value = bool(
+            settings.get("gen_preset_enabled", False))
+        self.query_one("#set-gen-preset", Input).value = settings.get(
+            "gen_preset_file", "preset_emails.txt")
+        self.query_one("#set-download-dir", Input).value = settings.get(
+            "download_dir", "downloads")
+        self.query_one("#set-max-cat-kb", Input).value = str(settings.get("max_cat_kb", 200))
+
+    def _status(self, text):
+        try:
+            self.query_one("#settings-status", Label).update(text)
+        except Exception:
+            pass
+
+    def _save(self):
+        self.settings = app_settings.save_settings(self.settings)
+        self._status("Saved.")
+
+    def _show_category(self, index):
+        for panel_id, visible in (("#settings-confirmations", index == 0),
+                                  ("#settings-generation", index == 1),
+                                  ("#settings-files", index == 2)):
+            self.query_one(panel_id, Vertical).display = visible
+        self._status("")
+
+    def on_list_view_selected(self, event):
+        if event.list_view.id == "settings-list":
+            self._show_category(event.list_view.index)
+
+    def on_select_changed(self, event):
+        if event.select.id == "set-confirm-delete":
+            self.settings["confirm_delete"] = event.select.value
+            self._save()
+        elif event.select.id == "set-confirm-destructive":
+            self.settings["confirm_destructive"] = event.select.value
+            self._save()
+        event.stop()
+
+    def on_input_changed(self, event):
+        input_id = event.input.id
+        value = event.input.value
+        if input_id == "set-gen-number":
+            try:
+                number = int(value or "3")
+            except ValueError:
+                self._status("Number of accounts must be a number.")
+                return
+            self.settings["gen_number"] = max(1, number)
+            self._save()
+        elif input_id == "set-gen-threads":
+            try:
+                threads = int(value or "2")
+            except ValueError:
+                self._status("Threads must be a number.")
+                return
+            self.settings["gen_threads"] = max(1, min(8, threads))
+            self._save()
+        elif input_id == "set-gen-preset":
+            self.settings["gen_preset_file"] = value.strip() or "preset_emails.txt"
+            self._save()
+        elif input_id == "set-download-dir":
+            self.settings["download_dir"] = value.strip() or "downloads"
+            self._save()
+        elif input_id == "set-max-cat-kb":
+            try:
+                kb = int(value or "200")
+            except ValueError:
+                self._status("Largest file to view must be a number.")
+                return
+            self.settings["max_cat_kb"] = max(1, kb)
+            self._save()
+        event.stop()
+
+    def on_checkbox_changed(self, event):
+        if event.checkbox.id == "set-gen-threads-check":
+            self.settings["gen_threads_enabled"] = event.checkbox.value
+            self._save()
+        elif event.checkbox.id == "set-gen-preset-check":
+            self.settings["gen_preset_enabled"] = event.checkbox.value
+            self._save()
+        event.stop()
 
 
 class MainScreen(Screen):
@@ -1121,6 +1379,8 @@ class MainScreen(Screen):
             self.app.push_screen(StorageScreen())
         elif key == "11":
             self.app.push_screen(ImportExportScreen())
+        elif key == "12":
+            self.app.push_screen(SettingsScreen())
         elif key == "0":
             self.app.exit()
 
@@ -1172,6 +1432,13 @@ class MegaSqueezeApp(App):
     #gen-note, #scheduler-note { color: $text-muted; padding: 1 0; }
     #confirm-dialog { width: 60; height: auto; border: solid $warning;
                      background: $surface; padding: 1 2; align: center middle; }
+    #settings-layout { height: 1fr; }
+    #settings-cats { width: 30; border-right: solid $primary; }
+    #settings-options { width: 1fr; padding: 1 2; }
+    #settings-options Select, #settings-options Input { width: 50; }
+    #settings-generation, #settings-files { display: none; }
+    #settings-note { color: $text-muted; padding: 1 0; }
+    #settings-status { color: $success; padding: 0 1; }
     #confirm-title { text-style: bold; }
     #view-text { height: 1fr; border: solid $primary; }
     """
@@ -1180,15 +1447,21 @@ class MegaSqueezeApp(App):
         Binding("q", "quit", "Quit"),
     ]
 
+    def __init__(self, *args, settings_mode=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.settings_mode = settings_mode
+
     def on_mount(self):
         ensure_accounts_csv()
         self.push_screen(MainScreen())
+        if self.settings_mode:
+            self.push_screen(SettingsScreen())
 
 
-def main():
+def main(settings_mode=False):
     ensure_accounts_csv()
-    MegaSqueezeApp().run()
+    MegaSqueezeApp(settings_mode=settings_mode).run()
 
 
 if __name__ == "__main__":
-    main()
+    main(settings_mode="--settings" in sys.argv)

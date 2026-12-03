@@ -4,6 +4,7 @@ import re
 import sys
 
 import megacmd
+import settings as app_settings
 
 try:
     from rich.console import Console
@@ -179,8 +180,24 @@ def view_file(remote_path, entry):
     print_message("--- end ---", "cyan")
 
 
+def delete_entry(remote_path, entry):
+    kind = "folder" if entry["is_dir"] else "file"
+    question = f"Delete {kind} '{entry['name']}'? This can't be undone."
+    if entry["is_dir"]:
+        question += " Everything inside it will be deleted too."
+    if not app_settings.ask_confirm(question, kind="delete"):
+        print_message("\nCancelled -- nothing was deleted.", "dim")
+        return
+    result = megacmd.remove(remote_path)
+    if result.returncode != 0:
+        print_message(f"\nDelete failed: {megacmd.error_of(result)}", "red")
+        return
+    print_message(f"\nDeleted '{entry['name']}'.", "green")
+
+
 def download(remote_path, entry):
-    default = os.path.join("downloads", os.path.basename(remote_path))
+    download_dir = app_settings.load_settings().get("download_dir", "downloads")
+    default = os.path.join(download_dir, os.path.basename(remote_path))
     dest = input(f"\nDownload to [{default}]: ").strip() or default
     os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
     print_message(f"\nDownloading '{remote_path}' to '{dest}'...", "cyan")
@@ -209,7 +226,7 @@ def browse(email, password):
                     show_entries(remote_path, entries)
 
                 print_message(
-                    "Enter # to open / view, 'd #' to download, "
+                    "Enter # to open / view, 'd #' to download, 'rm #' to delete, "
                     "'..' to go up, 'q' to quit", "dim")
                 choice = input(f"\n[{remote_path}] > ").strip()
                 if not choice:
@@ -229,12 +246,23 @@ def browse(email, password):
                     download(join_path(remote_path, entry["name"]), entry)
                     input("\nPress Enter to continue...")
                     continue
+                if choice.lower().startswith("rm "):
+                    try:
+                        idx = int(choice[3:].strip())
+                        entry = entries[idx - 1]
+                    except (ValueError, IndexError):
+                        print_message("Invalid delete number.", "red")
+                        continue
+                    delete_entry(join_path(remote_path, entry["name"]), entry)
+                    input("\nPress Enter to continue...")
+                    continue
                 try:
                     idx = int(choice)
                     entry = entries[idx - 1]
                 except (ValueError, IndexError):
                     print_message(
-                        "Enter a number, 'd <number>', '..', or 'q'.", "red")
+                        "Enter a number, 'd <number>', 'rm <number>', '..', or 'q'.",
+                        "red")
                     continue
                 target = join_path(remote_path, entry["name"])
                 if entry["is_dir"]:

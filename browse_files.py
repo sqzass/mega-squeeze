@@ -1,18 +1,3 @@
-"""Browse the files in a MEGA account without opening the web client.
-
-Pick an account from accounts.csv, log in once, then navigate its
-remote folders with `mega-ls`:
-
-* enter a folder number to open it, `..` to go up, `q` to quit
-* enter a file number to view it, if it is a supported text file
-  (`mega-cat`) -- .txt/.md/.log/.csv/.json/.xml/.html/.css/.js/.py/
-  .ini/.cfg/.yaml/.yml and friends. Other files are not catted;
-  download them instead.
-* `d <number>` downloads a file/folder to a local folder (`mega-get`)
-
-No browser login is needed: everything goes through MEGAcmd.
-"""
-
 import csv
 import os
 import re
@@ -30,14 +15,11 @@ try:
 except ImportError:
     RICH_AVAILABLE = False
 
-# Extensions `mega-cat` is useful on. Anything else is binary (or
-# too big to dump to a terminal) -- download it instead.
 TEXT_EXTENSIONS = {
     ".txt", ".md", ".log", ".csv", ".json", ".xml", ".html", ".htm",
     ".css", ".js", ".ts", ".py", ".ini", ".cfg", ".conf", ".yaml",
     ".yml", ".toml", ".sh", ".bat",
 }
-# Don't dump more than this to the terminal even for a text file.
 MAX_CAT_BYTES = 200_000
 
 
@@ -86,16 +68,10 @@ def select_account(accounts):
             return None
 
 
-# mega-ls -l lines look like:
-#   FLAGS VERS    SIZE            DATE       NAME
-#   d---    -          - 17May2022 09:24:18 backup
-#   ----    1    1002903 22Feb2022 20:22:40 Welcome to MEGA.pdf
-# Names may contain spaces, so the name is the rest of the line.
 LS_RE = re.compile(r"^(\S+)\s+(\S+)\s+(\S+)\s+(\S+\s+\S+)\s+(.+)$")
 
 
 def parse_ls_long(text):
-    """Parse `mega-ls -l` output into [{is_dir, size, date, name}]."""
     entries = []
     for line in (text or "").splitlines():
         line = line.rstrip()
@@ -103,7 +79,6 @@ def parse_ls_long(text):
             continue
         match = LS_RE.match(line)
         if not match:
-            # Fallback: a bare name with no details.
             entries.append({"is_dir": False, "size": None,
                             "date": "", "name": line.strip()})
             continue
@@ -125,7 +100,6 @@ def parse_ls_plain(text):
 def list_entries(remote_path):
     result = megacmd.ls(remote_path, long_format=True)
     if result.returncode != 0:
-        # Some servers / versions don't like -l; fall back to plain ls.
         result = megacmd.ls(remote_path)
         if result.returncode != 0:
             return None, megacmd.error_of(result)

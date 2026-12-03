@@ -146,7 +146,6 @@ def upload_folder(folder_path, account, remote_path):
         print(f"Remote path: {target}\n")
 
     try:
-        # MEGAcmd holds a single session, so log out before switching account.
         login = megacmd.switch_account(email, password)
         if login.returncode != 0:
             print_message(f"\n✗ Login failed: {megacmd.error_of(login)}", "red")
@@ -154,8 +153,6 @@ def upload_folder(folder_path, account, remote_path):
 
         megacmd.mkdir(remote_path)
 
-        # put <local> <remote> nests under <remote>; put -c <local> <remote>/<name>
-        # targets the folder exactly, but nests again if it already exists.
         existing = megacmd.ls(target)
         if existing.returncode == 0:
             if RICH_AVAILABLE:

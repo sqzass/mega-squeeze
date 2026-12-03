@@ -1,22 +1,10 @@
-"""Weekly keep-alive scheduler for signin_accounts.py.
-
-Windows: a Task Scheduler task (schtasks + XML), as before.
-Linux / macOS: a cron job, same schedule (every Sunday at 3:00 AM).
-
-The entry points -- create_scheduled_task() / remove_scheduled_task()
--- pick the right backend for the OS they are running on, so
-mega_manager.py needs no platform check of its own.
-"""
-
 import os
 import sys
 import subprocess
 
 TASK_NAME = "MEGA_WeeklyKeepAlive"
-# Marker so the cron backend can find (and only remove) its own line,
-# even if the user has other cron jobs.
 CRON_MARKER = "MEGA_WeeklyKeepAlive"
-CRON_SCHEDULE = "0 3 * * 0"  # 03:00 every Sunday, same as the Windows task
+CRON_SCHEDULE = "0 3 * * 0"
 
 
 def get_script_dir():
@@ -27,7 +15,6 @@ def _is_windows():
     return os.name == "nt"
 
 
-# ---------------------------------------------------------------- Windows
 def _create_windows_task(script_dir, signin_script, python_exe):
     task_name = TASK_NAME
 
@@ -147,15 +134,11 @@ def _remove_windows_task():
         print(f"Error: {result.stderr}")
 
 
-# ------------------------------------------------------------------- cron
 def _read_crontab():
-    """Current crontab lines, or [] if the user has no crontab yet."""
     result = subprocess.run(
         ['crontab', '-l'], capture_output=True, text=True
     )
     if result.returncode != 0:
-        # `crontab -l` exits non-zero with "no crontab for <user>"
-        # when there is nothing installed yet -- that is not an error.
         if "no crontab" in (result.stderr or "").lower():
             return []
         raise RuntimeError(result.stderr.strip() or "crontab -l failed")
@@ -192,7 +175,6 @@ def _create_cron_job(script_dir, signin_script, python_exe):
         print(f"Error reading crontab: {e}")
         return False
 
-    # Re-running must not stack duplicate jobs.
     lines = [line for line in lines if CRON_MARKER not in line]
     lines.append(_cron_line(signin_script, python_exe))
 
@@ -236,7 +218,6 @@ def _remove_cron_job():
     print(f"Cron job '{TASK_NAME}' removed successfully!")
 
 
-# ------------------------------------------------------------- entry points
 def create_scheduled_task():
     script_dir = get_script_dir()
     signin_script = os.path.join(script_dir, 'signin_accounts.py')

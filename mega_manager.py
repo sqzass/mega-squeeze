@@ -188,14 +188,10 @@ def manage_mega_links():
 
 
 ACCOUNTS_HEADER = ["Email", "MEGA Password", "Mail.tm Password", "Mail.tm ID", "Purpose"]
-# Magic prefix on encrypted accounts exports, so import can tell an
-# encrypted file from a plain CSV without guessing.
 ENCRYPTED_ACCOUNTS_MAGIC = b"MSQENC1\n"
 
 
 def _encrypt_accounts_text(text, password):
-    """Encrypt accounts.csv text. Password is never stored; it is run
-    through PBKDF2 (see _get_cipher) to derive the Fernet key."""
     if not ENCRYPTION_AVAILABLE:
         raise RuntimeError("cryptography is not installed (pip install cryptography)")
     salt = os.urandom(16)
@@ -204,7 +200,6 @@ def _encrypt_accounts_text(text, password):
 
 
 def _decrypt_accounts_bytes(data, password):
-    """Decrypt an encrypted accounts export, or None on wrong password."""
     if not ENCRYPTION_AVAILABLE:
         raise RuntimeError("cryptography is not installed (pip install cryptography)")
     if not data.startswith(ENCRYPTED_ACCOUNTS_MAGIC):
@@ -221,10 +216,7 @@ def _decrypt_accounts_bytes(data, password):
 
 
 def export_accounts_to(path, password=None):
-    """Write accounts.csv to `path`. Plain text unless `password` is
-    given, in which case the file itself is encrypted (salt + Fernet)
-    and only that password can decrypt it."""
-    import io as _io  # local import: keeps the top of the file tidy
+    import io as _io
     if not os.path.exists('accounts.csv'):
         raise FileNotFoundError("accounts.csv not found")
     with open('accounts.csv', 'r', encoding='utf-8') as f:
@@ -240,13 +232,6 @@ def export_accounts_to(path, password=None):
 
 
 def import_accounts_from(path, password=None):
-    """Merge an exported accounts file into accounts.csv.
-
-    Returns {"added": n, "skipped": n, "invalid": n}. Duplicates are
-    matched by email (case-insensitive) and skipped, never overwritten.
-    Encrypted exports need `password`; plain CSVs do not.
-    Raises FileNotFoundError / ValueError on a bad file or password.
-    """
     import io as _io
     if not os.path.exists(path):
         raise FileNotFoundError(f"Import file not found: {path}")
@@ -635,11 +620,6 @@ def main():
 
 
 def launch_tui():
-    """Run the Textual TUI if it is available, else fall back.
-
-    Returns True if the TUI ran, False if the classic menu should run
-    instead (Textual missing, or --classic was given).
-    """
     if "--classic" in sys.argv:
         return False
     try:
@@ -661,6 +641,5 @@ if __name__ == "__main__":
             csvwriter.writerow(["Email", "MEGA Password", "Mail.tm Password", "Mail.tm ID", "Purpose"])
         console.print("[green]Created accounts.csv[/green]\n")
 
-    # Default is the Textual TUI (tui.py); --classic keeps the old menu.
     if not launch_tui():
         main()

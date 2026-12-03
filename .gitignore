@@ -1,19 +1,15 @@
-# Python
 *.csv
 __pycache__/
 *.pyc
 
-# Mega Squeeze
 mega_links.encrypted
 preset_emails.txt
 notes
 old
 
-# Tests
 _matest.py
 _mctest.py
 
-# General
 *.log
 *.swp
 *.swo

@@ -59,7 +59,6 @@ def main():
             try:
                 data_choice = input("\n1 = Email\n2 = Password\n3 = Both (email:password)\nor, press enter to return to the dashboard\nSelect: ").strip()
                 if data_choice.lower() == '':
-                    # return to menu - dont print cause u aint gonna see it anyway
                     return
 
                 if data_choice == '1':

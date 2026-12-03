@@ -71,13 +71,6 @@ def get_random_string(length):
 
 
 def load_preset_emails(path):
-    """Load preset emails from a file, one per line.
-
-    Blank lines and lines starting with '#' are ignored. Addresses
-    are lowercased, deduplicated (keeping order), and validated to
-    look like an email address. Returns the list, or exits with a
-    clear message if the file is missing / empty / all invalid.
-    """
     if not os.path.exists(path):
         print(f"Preset file not found: {path}")
         print("Create it with one email per line, e.g.:")
@@ -91,8 +84,6 @@ def load_preset_emails(path):
             line = raw.strip()
             if not line or line.startswith('#'):
                 continue
-            # Allow "email" or "email:password" -- only the email is
-            # used for the MEGA account; anything after ':' is ignored.
             email = line.split(':', 1)[0].strip().lower()
             if '@' not in email or '.' not in email.split('@', 1)[1]:
                 print(f"Skipping invalid preset email: {line!r}")
@@ -121,14 +112,10 @@ class MailGwProvider:
             resp = self._post(f"{self.API_URL}/accounts", {"address": address, "password": password})
             if resp.status_code == 201:
                 data = resp.json()
-                # The server lowercases the address; use its canonical form or
-                # the token request will be rejected as invalid credentials.
                 self.email = data.get("address", address)
                 self.email_id = data["id"]
                 self.email_password = password
 
-                # mail.tm sometimes answers the token request with 401 when
-                # it is still throttling, so give it a moment and retry.
                 token_resp = self._post(
                     f"{self.API_URL}/token",
                     {"address": self.email, "password": password},
@@ -146,7 +133,6 @@ class MailGwProvider:
         return False
 
     def _post(self, url, payload, retry_status=(429, 500, 502, 503)):
-        # The public API rate-limits aggressively, so back off and retry.
         for attempt in range(5):
             resp = requests.post(url, json=payload, timeout=10)
             if resp.status_code not in retry_status:
@@ -212,9 +198,6 @@ class MegaAccount:
 
     def generate_mail(self):
         if self.preset_email:
-            # Preset mode: use the address the user supplied. There
-            # is no disposable-mail account to fetch from, so the
-            # verification mail has to be fetched manually.
             self.email = self.preset_email
             self.email_id = ""
             self.email_password = ""
@@ -297,15 +280,6 @@ class MegaAccount:
         self._confirm(link)
 
     def verify_manual(self):
-        """Preset-email verification: the user fetches the mail.
-
-        The verification mail was sent to the preset address (e.g.
-        atomicmail.io / qrypty.com / Proton Mail). The script cannot
-        read that inbox, so print what to do and ask for the link.
-        Leaving it blank skips verification -- the account is still
-        written to accounts.csv, marked unverified in the Purpose
-        column, so it can be verified later.
-        """
         print(f"\n> [{self.email}]: Registered. Verification mail sent.")
         print(f"  Open {self.email} in your mail app, open the MEGA")
         print("  verification mail, and paste the verification link here.")

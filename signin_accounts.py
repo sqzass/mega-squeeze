@@ -16,7 +16,6 @@ def main():
             email = row[0].strip()
             password = row[1].strip()
 
-            # MEGAcmd keeps a single session; log out any previous one first
             megacmd.logout()
 
             login = megacmd.login(email, password)

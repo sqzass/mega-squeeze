@@ -1,20 +1,3 @@
-"""Storage analyzer: used / total / free per MEGA account, plus totals.
-
-Logs into every account in accounts.csv one at a time (MEGAcmd holds
-a single session) and runs `mega-df -h`, which reports e.g.:
-
-    Cloud drive:               3.78 GB in      19 file(s) and       4 folder(s)
-    Inbox:                     0.00  B in       0 file(s) and       0 folder(s)
-    Rubbish bin:               0.00  B in       0 file(s) and       0 folder(s)
-    ---------------------------------------------------------------------------
-    USED STORAGE:              3.78 GB                       18.88% of 20.00 GB
-    ---------------------------------------------------------------------------
-    Total size taken up by file versions:      0.00  B
-
-Accounts that fail to log in are listed as errors and skipped, so
-one bad account does not stop the rest.
-"""
-
 import csv
 import os
 import re
@@ -33,11 +16,9 @@ except ImportError:
 
 UNITS = {"B": 1, "KB": 1024, "MB": 1024 ** 2, "GB": 1024 ** 3, "TB": 1024 ** 4}
 
-# e.g. "USED STORAGE:  3.78 GB  18.88% of 20.00 GB"
 USED_RE = re.compile(
     r"USED STORAGE:\s+([\d.]+)\s*(\w+)\s+([\d.]+)%\s+of\s+([\d.]+)\s*(\w+)"
 )
-# e.g. "Cloud drive:  3.78 GB in  19 file(s) and  4 folder(s)"
 SECTION_RE = re.compile(
     r"^(Cloud drive|Inbox|Rubbish bin):\s+([\d.]+)\s*(\w+)\s+in\s+(\d+)\s+file\(s\)"
 )
@@ -48,11 +29,6 @@ def parse_size(value, unit):
 
 
 def parse_df(text):
-    """Parse `mega-df -h` output -> dict, or None if unrecognised.
-
-    Returns used/total/free in bytes, percent used, and the per-section
-    sizes (cloud / inbox / rubbish) when present.
-    """
     match = USED_RE.search(text or "")
     if not match:
         return None

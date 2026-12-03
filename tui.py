@@ -1,26 +1,3 @@
-"""mega-squeeze Textual TUI.
-
-The real terminal UI for the manager: a live dashboard with a menu
-sidebar instead of the old print-and-reprompt Rich menu. Keyboard and
-mouse both work. `q` quits, `Esc` / Back goes back a screen, `r`
-refreshes the dashboard.
-
-Screens
--------
-* Main -- dashboard stats + accounts table, menu on the left.
-* Generate / Sign in / Prune / Scheduler -- a form (generate) or a
-  straight launch, then a Run screen that streams the existing
-  script's output live and lets you type answers to its prompts
-  (including pasting a manual verification link) into an input box.
-  The old scripts are reused as-is, so their behaviour is unchanged.
-* Tags / Copy account / Browse files / Storage / Links /
-  Import-Export / Upload -- native screens that talk to the same
-  CSV / MEGAcmd code the scripts use, so nothing is duplicated.
-
-If Textual is not installed, mega_manager.py falls back to the
-classic Rich menu. Run with `python3 tui.py` or via mega_manager.py.
-"""
-
 import csv
 import os
 import subprocess
@@ -67,10 +44,6 @@ try:
         TextArea,
     )
 except ImportError:
-    # Running tui.py directly without Textual installed used to die
-    # with a bare ModuleNotFoundError traceback. Say what to do
-    # instead; mega_manager.py already falls back to the classic
-    # menu in this case, so this only fires on a direct run.
     print("Textual is not installed, so the TUI cannot start.")
     print("Install it with one of these, then run this again:")
     print("  pip install --user textual")
@@ -119,7 +92,6 @@ MENU_ITEMS = [
 
 
 class ConfirmModal(ModalScreen):
-    """Yes/No question. Dismisses with True/False."""
 
     def __init__(self, question, title="Are you sure?"):
         super().__init__()
@@ -139,7 +111,6 @@ class ConfirmModal(ModalScreen):
 
 
 class BackScreen(Screen):
-    """Base screen: a header, a footer, and a Back button."""
 
     BINDINGS = [
         Binding("escape", "back", "Back"),
@@ -157,13 +128,6 @@ class BackScreen(Screen):
 
 
 class RunScreen(BackScreen):
-    """Run one of the existing scripts and stream its output live.
-
-    The script runs in a thread with a pipe; its prompts are answered
-    by typing in the input box at the bottom (Enter sends the line).
-    That is what makes manual verification in generate_accounts work
-    here: paste the verification link into the input and hit Enter.
-    """
 
     def __init__(self, script, args=None, title="Running"):
         super().__init__()
@@ -191,9 +155,6 @@ class RunScreen(BackScreen):
 
     def _run(self):
         cmd = [sys.executable, os.path.join(SCRIPT_DIR, self.script), *self.args]
-        # Run in the directory the app was launched from, so the
-        # scripts find accounts.csv there (same as running them by
-        # hand). Fall back to the script dir if that has no accounts.
         cwd = os.getcwd()
         if not os.path.exists(os.path.join(cwd, "accounts.csv")):
             cwd = SCRIPT_DIR
@@ -263,7 +224,6 @@ class RunScreen(BackScreen):
 
 
 class GenerateScreen(BackScreen):
-    """Form for generate_accounts.py, then hands off to RunScreen."""
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -324,7 +284,6 @@ class GenerateScreen(BackScreen):
 
 
 class TagsScreen(BackScreen):
-    """Tag / clear / filter account purposes, natively."""
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -365,8 +324,6 @@ class TagsScreen(BackScreen):
         table = self.query_one("#tags-table", DataTable)
         if table.cursor_row is None or table.cursor_row < 0:
             return None
-        # Rows show self.visible (which may be filtered), not
-        # self.accounts, so map through it.
         return self.accounts.index(self.visible_accounts[table.cursor_row])
 
     def _save(self):
@@ -421,7 +378,6 @@ class TagsScreen(BackScreen):
 
 
 class CopyScreen(BackScreen):
-    """Pick an account, copy its email / password / both to clipboard."""
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -479,7 +435,6 @@ class CopyScreen(BackScreen):
 
 
 class SchedulerScreen(BackScreen):
-    """Install / remove the weekly keep-alive job (Sundays 03:00)."""
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -508,7 +463,6 @@ class SchedulerScreen(BackScreen):
 
 
 class LinksScreen(BackScreen):
-    """MEGA Links Manager, native: unlock, add, remove, copy."""
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -604,7 +558,6 @@ class LinksScreen(BackScreen):
 
 
 class ImportExportScreen(BackScreen):
-    """Import / export accounts.csv, plain or password-encrypted."""
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -671,7 +624,6 @@ class ImportExportScreen(BackScreen):
 
 
 class ViewScreen(BackScreen):
-    """Show a text file's contents (from mega-cat)."""
 
     def __init__(self, title, text):
         super().__init__()
@@ -688,7 +640,6 @@ class ViewScreen(BackScreen):
 
 
 class BrowseScreen(BackScreen):
-    """Browse one account's files: mega-ls, mega-cat, mega-get."""
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -860,7 +811,6 @@ class BrowseScreen(BackScreen):
 
 
 class StorageScreen(BackScreen):
-    """Storage analyzer: mega-df -h per account, live as it goes."""
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -945,7 +895,6 @@ class StorageScreen(BackScreen):
 
 
 class UploadScreen(BackScreen):
-    """Upload a local folder to an account, natively."""
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -1074,7 +1023,6 @@ class UploadScreen(BackScreen):
 
 
 class MainScreen(Screen):
-    """Dashboard + menu sidebar. The home screen."""
 
     BINDINGS = [
         Binding("q", "quit_app", "Quit"),
@@ -1164,8 +1112,6 @@ class MainScreen(Screen):
             self.app.exit()
 
     def on_key(self, event):
-        # Number keys jump straight to a menu item: 1-9, then 0 to quit.
-        # "10" and "11" are only reachable by clicking the list.
         if event.key in "123456789":
             self._open(int(event.key) - 1)
         elif event.key == "0":

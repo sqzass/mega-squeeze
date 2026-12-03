@@ -45,26 +45,39 @@ from browse_files import (
 )
 from storage_analyzer import parse_df, format_size as storage_format_size
 
-from textual.app import App, ComposeResult
-from textual.binding import Binding
-from textual.containers import Horizontal, Vertical, ScrollableContainer
-from textual.screen import ModalScreen, Screen
-from textual.widgets import (
-    Button,
-    Checkbox,
-    DataTable,
-    Footer,
-    Header,
-    Input,
-    Label,
-    ListItem,
-    ListView,
-    Log,
-    ProgressBar,
-    Select,
-    Static,
-    TextArea,
-)
+try:
+    from textual.app import App, ComposeResult
+    from textual.binding import Binding
+    from textual.containers import Horizontal, Vertical, ScrollableContainer
+    from textual.screen import ModalScreen, Screen
+    from textual.widgets import (
+        Button,
+        Checkbox,
+        DataTable,
+        Footer,
+        Header,
+        Input,
+        Label,
+        ListItem,
+        ListView,
+        Log,
+        ProgressBar,
+        Select,
+        Static,
+        TextArea,
+    )
+except ImportError:
+    # Running tui.py directly without Textual installed used to die
+    # with a bare ModuleNotFoundError traceback. Say what to do
+    # instead; mega_manager.py already falls back to the classic
+    # menu in this case, so this only fires on a direct run.
+    print("Textual is not installed, so the TUI cannot start.")
+    print("Install it with one of these, then run this again:")
+    print("  pip install --user textual")
+    print("  pip install --user -r requirements.txt")
+    print("  python3 -m venv .venv && .venv/bin/pip install -r requirements.txt")
+    print("Or use the classic menu instead: python3 mega_manager.py --classic")
+    sys.exit(1)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ACCOUNTS_CSV = "accounts.csv"

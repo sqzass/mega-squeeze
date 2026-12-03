@@ -56,6 +56,15 @@ cd mega-squeeze
 pip install -r requirements.txt
 ```
 
+> On Zorin / Ubuntu 24.04, plain `pip install` may refuse with
+> `externally-managed-environment`. Use one of these instead:
+> `pip install --user -r requirements.txt`, or a venv:
+> `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
+> (then run with `.venv/bin/python3 mega_manager.py`). The TUI needs
+> the `textual` package from `requirements.txt` — without it, the
+> manager falls back to the classic menu, and running `tui.py`
+> directly will tell you how to install it instead of tracebacks.
+
 **Quick Start (Recommended):**
 ```bash
 python mega_manager.py   # Textual TUI (tui.py) -- dashboard + menu sidebar

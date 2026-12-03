@@ -108,6 +108,7 @@ class ConfirmModal(ModalScreen):
 
     def on_button_pressed(self, event):
         self.dismiss(event.button.id == "confirm-yes")
+        event.stop()
 
 
 class BackScreen(Screen):
@@ -117,14 +118,17 @@ class BackScreen(Screen):
     ]
 
     def action_back(self):
-        self.app.pop_screen()
+        if self.app.screen is self:
+            self.app.pop_screen()
 
     def back_button(self):
         return Button("Back", id="back-button", variant="default")
 
     def on_button_pressed(self, event):
         if event.button.id == "back-button":
-            self.app.pop_screen()
+            if self.app.screen is self:
+                self.app.pop_screen()
+        event.stop()
 
 
 class RunScreen(BackScreen):
@@ -217,6 +221,7 @@ class RunScreen(BackScreen):
                 self._log("(stopped)")
         else:
             super().on_button_pressed(event)
+        event.stop()
 
     def on_unmount(self):
         if self.proc is not None and self.proc.poll() is None:
@@ -258,6 +263,7 @@ class GenerateScreen(BackScreen):
             self._run()
         else:
             super().on_button_pressed(event)
+        event.stop()
 
     def _run(self):
         try:
@@ -356,6 +362,7 @@ class TagsScreen(BackScreen):
                 self._clear_all_result)
         else:
             super().on_button_pressed(event)
+        event.stop()
 
     def _clear_all_result(self, confirmed):
         if confirmed:
@@ -422,6 +429,7 @@ class CopyScreen(BackScreen):
         account = self._selected()
         if event.button.id.startswith("copy-") and account is None:
             self.app.notify("Select an account row first", severity="warning")
+            event.stop()
             return
         if event.button.id == "copy-email":
             self._copy(account.get("Email", "").strip(), "Email")
@@ -432,6 +440,7 @@ class CopyScreen(BackScreen):
                        "Email and password")
         else:
             super().on_button_pressed(event)
+        event.stop()
 
 
 class SchedulerScreen(BackScreen):
@@ -460,6 +469,7 @@ class SchedulerScreen(BackScreen):
                                            "Removing scheduler"))
         else:
             super().on_button_pressed(event)
+        event.stop()
 
 
 class LinksScreen(BackScreen):
@@ -512,6 +522,7 @@ class LinksScreen(BackScreen):
             if self.encrypted and not mm.ENCRYPTION_AVAILABLE:
                 self.app.notify("cryptography is not installed (pip install cryptography)",
                                 severity="error")
+                event.stop()
                 return
             links = mm.load_all_links(self.encrypted, self.password)
             if links is None:
@@ -538,6 +549,7 @@ class LinksScreen(BackScreen):
             table = self.query_one("#links-table", DataTable)
             if table.cursor_row is None or table.cursor_row < 0:
                 self.app.notify("Select a link row first", severity="warning")
+                event.stop()
                 return
             name = list(self.links.keys())[table.cursor_row]
             if button == "links-remove":
@@ -555,6 +567,7 @@ class LinksScreen(BackScreen):
                     self.app.notify("pyperclip is not installed", severity="error")
         else:
             super().on_button_pressed(event)
+        event.stop()
 
 
 class ImportExportScreen(BackScreen):
@@ -591,6 +604,7 @@ class ImportExportScreen(BackScreen):
                 password = self.query_one("#io-export-password", Input).value
                 if not password:
                     self.app.notify("Enter an export password", severity="warning")
+                    event.stop()
                     return
                 if not path.endswith((".encrypted", ".enc")):
                     path += ".encrypted"
@@ -608,6 +622,7 @@ class ImportExportScreen(BackScreen):
             password = self.query_one("#io-import-password", Input).value or None
             if not path:
                 self.app.notify("Enter a file to import", severity="warning")
+                event.stop()
                 return
             try:
                 result = mm.import_accounts_from(path, password=password)
@@ -621,6 +636,7 @@ class ImportExportScreen(BackScreen):
                 self.app.notify("Import done")
         else:
             super().on_button_pressed(event)
+        event.stop()
 
 
 class ViewScreen(BackScreen):
@@ -714,6 +730,7 @@ class BrowseScreen(BackScreen):
             select = self.query_one("#browse-account", Select)
             if not select.value:
                 self.app.notify("Select an account first", severity="warning")
+                event.stop()
                 return
             account = next(a for a in self.accounts
                            if a.get("Email", "") == select.value)
@@ -734,6 +751,7 @@ class BrowseScreen(BackScreen):
             self._download_selected()
         else:
             super().on_button_pressed(event)
+        event.stop()
 
     @staticmethod
     def _join_remote(base, name):
@@ -843,6 +861,7 @@ class StorageScreen(BackScreen):
             self.run_worker(self._analyze, thread=True)
         else:
             super().on_button_pressed(event)
+        event.stop()
 
     def _add_row(self, email, used, total, free, percent):
         self.query_one("#storage-table", DataTable).add_row(
@@ -940,6 +959,7 @@ class UploadScreen(BackScreen):
             self._save_link()
         else:
             super().on_button_pressed(event)
+        event.stop()
 
     def _start_upload(self):
         select = self.query_one("#upload-account", Select)
@@ -1110,6 +1130,7 @@ class MainScreen(Screen):
     def on_button_pressed(self, event):
         if event.button.id == "menu-quit":
             self.app.exit()
+        event.stop()
 
     def on_key(self, event):
         if event.key in "123456789":
